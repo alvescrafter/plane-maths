@@ -1,0 +1,9 @@
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+.vscode/
+.idea/
+
+# No node_modules or build artifacts needed - this is a single HTML file project
