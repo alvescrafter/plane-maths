@@ -67,7 +67,7 @@ resize();
 window.addEventListener('resize', resize);
 
 // --- Constants ---
-const STATES = { MENU: 0, PLAYING: 1, LEVEL_COMPLETE: 2, GAME_OVER: 3, COUNTDOWN: 4, EQUATION_APPROACH: 5, ANSWER_PHASE: 6, RESULT_SHOW: 7 };
+const STATES = { MENU: 0, PLAYING: 1, LEVEL_COMPLETE: 2, GAME_OVER: 3, COUNTDOWN: 4, EQUATION_APPROACH: 5, ANSWER_PHASE: 6, RESULT_SHOW: 7, HIGH_SCORE_TABLE: 8, NAME_ENTRY: 9 };
 const COLORS = {
   sky1: '#87CEEB', sky2: '#E0F7FA',
   cloud: '#FFFFFF', cloudShadow: '#B0BEC5',
@@ -109,115 +109,219 @@ function sfxLevelUp() { [523,659,784,1047].forEach((f,i)=>setTimeout(()=>playTon
 function sfxClick() { playTone(660,0.05,'square',0.1); }
 
 // --- Level Definitions ---
+// Bracket rules:
+//   Only +/- → no brackets needed
+//   Mixing +/- with ×/÷ → use brackets to show order
+//   Mixing × and ÷ → use brackets to show order
 const LEVELS = [
-  { // Level 1 - Age 5: Addition within 5
-    age: 5, name: 'Sky Starter', color: '#4CAF50',
+  { // Level 1 - Age 8: Addition within 20
+    age: 8, name: 'Sky Starter', color: '#4CAF50',
     generate() {
-      const a = randInt(1,4), b = randInt(1,5-a);
+      const a = randInt(1,12), b = randInt(1,12);
       return { text: `${a} + ${b} = ?`, answer: a+b };
     }
   },
-  { // Level 2 - Age 6: Addition within 10
-    age: 6, name: 'Cloud Climber', color: '#2196F3',
+  { // Level 2 - Age 8: Subtraction and mixed +/-
+    age: 8, name: 'Cloud Climber', color: '#2196F3',
     generate() {
-      const a = randInt(1,9), b = randInt(1,10-a);
-      return { text: `${a} + ${b} = ?`, answer: a+b };
-    }
-  },
-  { // Level 3 - Age 7: Subtraction within 10
-    age: 7, name: 'Dive Bomber', color: '#9C27B0',
-    generate() {
-      const a = randInt(3,10), b = randInt(1,a);
-      return { text: `${a} - ${b} = ?`, answer: a-b };
-    }
-  },
-  { // Level 4 - Age 8: Addition & Subtraction within 20
-    age: 8, name: 'Storm Chaser', color: '#FF5722',
-    generate() {
-      if (Math.random() < 0.5) {
-        const a = randInt(5,15), b = randInt(1,20-a);
-        return { text: `${a} + ${b} = ?`, answer: a+b };
-      } else {
-        const a = randInt(8,20), b = randInt(1,a-1);
+      const type = randInt(0,2);
+      if (type === 0) { // subtraction
+        const a = randInt(5,20), b = randInt(1,a-1);
         return { text: `${a} - ${b} = ?`, answer: a-b };
+      } else if (type === 1) { // a + b - c (no brackets, only +/-)
+        const a = randInt(2,10), b = randInt(2,10), c = randInt(1,a+b-1);
+        return { text: `${a} + ${b} - ${c} = ?`, answer: a+b-c };
+      } else { // a - b + c (no brackets, only +/-)
+        const a = randInt(8,20), b = randInt(1,a-1), c = randInt(1,10);
+        return { text: `${a} - ${b} + ${c} = ?`, answer: a-b+c };
       }
     }
   },
-  { // Level 5 - Age 9: Multiplication (2,5,10 tables)
-    age: 9, name: 'Jet Stream', color: '#009688',
-    generate() {
-      const tables = [2,5,10];
-      const a = tables[randInt(0,2)];
-      const b = randInt(1,10);
-      return { text: `${a} × ${b} = ?`, answer: a*b };
-    }
-  },
-  { // Level 6 - Age 10: Multiplication (all tables to 12)
-    age: 10, name: 'Supersonic', color: '#FF9800',
+  { // Level 3 - Age 10: Multiplication tables 2-12
+    age: 10, name: 'Dive Bomber', color: '#9C27B0',
     generate() {
       const a = randInt(2,12), b = randInt(2,12);
       return { text: `${a} × ${b} = ?`, answer: a*b };
     }
   },
-  { // Level 7 - Age 11: Division (no remainders)
-    age: 11, name: 'Orbital', color: '#E91E63',
-    generate() {
-      const b = randInt(2,12), ans = randInt(2,12);
-      const a = b * ans;
-      return { text: `${a} ÷ ${b} = ?`, answer: ans };
-    }
-  },
-  { // Level 8 - Age 12: Mixed operations
-    age: 12, name: 'Warp Speed', color: '#673AB7',
+  { // Level 4 - Age 10: Division (no remainders) and larger +/-
+    age: 10, name: 'Storm Chaser', color: '#FF5722',
     generate() {
       const type = randInt(0,2);
-      if (type === 0) { // mult + add
-        const a = randInt(2,6), b = randInt(2,6), c = randInt(1,10);
-        return { text: `${a} × ${b} + ${c} = ?`, answer: a*b+c };
-      } else if (type === 1) { // mult - sub
-        const a = randInt(2,6), b = randInt(2,6);
-        const prod = a*b, c = randInt(1, prod-1);
-        return { text: `${a} × ${b} - ${c} = ?`, answer: prod-c };
-      } else { // add then div
-        const b2 = randInt(2,8), ans = randInt(2,8), c = randInt(1,10);
-        const a2 = b2*ans - c;
-        if (a2 <= 0 || a2 > 50) return LEVELS[7].generate(); // retry if bad
-        return { text: `(${a2} + ${c}) ÷ ${b2} = ?`, answer: ans };
+      if (type === 0) { // division
+        const b = randInt(2,12), ans = randInt(2,12);
+        const a = b * ans;
+        return { text: `${a} ÷ ${b} = ?`, answer: ans };
+      } else if (type === 1) { // larger +/-
+        const a = randInt(10,30), b = randInt(5,25), c = randInt(1,a+b-1);
+        return { text: `${a} + ${b} - ${c} = ?`, answer: a+b-c };
+      } else { // mixed × and ÷ needs brackets
+        const a = randInt(2,6), b = randInt(2,6), c = randInt(2,4);
+        const prod = a * b;
+        if (prod % c === 0) {
+          return { text: `(${a} × ${b}) ÷ ${c} = ?`, answer: prod / c };
+        } else {
+          // fallback: simple division
+          const d = randInt(2,8), ans2 = randInt(2,8);
+          return { text: `${d * ans2} ÷ ${d} = ?`, answer: ans2 };
+        }
       }
     }
   },
-  { // Level 9 - Age 13: Order of operations (BODMAS)
-    age: 13, name: 'Hyperspace', color: '#3F51B5',
+  { // Level 5 - Age 12: Mixed operations with brackets (× and +)
+    age: 12, name: 'Jet Stream', color: '#009688',
     generate() {
-      const type = randInt(0,2);
-      if (type === 0) { // a + b × c
-        const a = randInt(1,10), b = randInt(2,6), c = randInt(2,6);
-        return { text: `${a} + ${b} × ${c} = ?`, answer: a+b*c, wrongHint: a+b*c !== (a+b)*c ? (a+b)*c : a+b*c+1 };
-      } else if (type === 1) { // a × b + c × d
-        const a = randInt(2,5), b = randInt(2,5), c = randInt(1,5), d = randInt(2,4);
-        return { text: `${a} × ${b} + ${c} × ${d} = ?`, answer: a*b+c*d };
-      } else { // (a + b) × c
-        const a = randInt(1,8), b = randInt(1,8), c = randInt(2,5);
-        return { text: `(${a} + ${b}) × ${c} = ?`, answer: (a+b)*c, wrongHint: a*c+b };
+      const type = randInt(0,3);
+      if (type === 0) { // (a + b) × c
+        const a = randInt(2,8), b = randInt(2,8), c = randInt(2,6);
+        return { text: `(${a} + ${b}) × ${c} = ?`, answer: (a+b)*c };
+      } else if (type === 1) { // (a - b) × c
+        const a = randInt(5,12), b = randInt(1,a-1), c = randInt(2,6);
+        return { text: `(${a} - ${b}) × ${c} = ?`, answer: (a-b)*c };
+      } else if (type === 2) { // a × (b + c)
+        const a = randInt(2,6), b = randInt(2,6), c = randInt(2,6);
+        return { text: `${a} × (${b} + ${c}) = ?`, answer: a*(b+c) };
+      } else { // a × (b - c)
+        const a = randInt(2,6), b = randInt(5,10), c = randInt(1,b-1);
+        return { text: `${a} × (${b} - ${c}) = ?`, answer: a*(b-c) };
       }
     }
   },
-  { // Level 10 - Age 15: Simple algebra (find x)
-    age: 15, name: 'Light Speed', color: '#F44336',
+  { // Level 6 - Age 12: Mixed operations with brackets (× and +/-, ÷ and +/-)
+    age: 12, name: 'Supersonic', color: '#FF9800',
+    generate() {
+      const type = randInt(0,3);
+      if (type === 0) { // (a × b) + c — brackets to show × happens first
+        const a = randInt(2,6), b = randInt(2,6), c = randInt(1,20);
+        return { text: `(${a} × ${b}) + ${c} = ?`, answer: a*b+c };
+      } else if (type === 1) { // (a × b) - c — brackets to show × happens first
+        const a = randInt(2,6), b = randInt(2,6), c = randInt(1,a*b-1);
+        return { text: `(${a} × ${b}) - ${c} = ?`, answer: a*b-c };
+      } else if (type === 2) { // a + (b × c) — brackets to show × happens first
+        const a = randInt(1,15), b = randInt(2,6), c = randInt(2,6);
+        return { text: `${a} + (${b} × ${c}) = ?`, answer: a+b*c };
+      } else { // (a × b) ÷ c — mixing × and ÷ needs brackets
+        const a = randInt(2,6), b = randInt(2,6), c = randInt(2,4);
+        const prod = a * b;
+        if (prod % c === 0) {
+          return { text: `(${a} × ${b}) ÷ ${c} = ?`, answer: prod / c };
+        } else {
+          // fallback
+          const d = randInt(2,8), ans = randInt(2,8);
+          return { text: `${d * ans} ÷ ${d} = ?`, answer: ans };
+        }
+      }
+    }
+  },
+  { // Level 7 - Age 14: Complex mixed operations
+    age: 14, name: 'Orbital', color: '#E91E63',
+    generate() {
+      const type = randInt(0,3);
+      if (type === 0) { // (a + b) × c - d
+        const a = randInt(2,8), b = randInt(2,8), c = randInt(2,5), d = randInt(1,10);
+        const result = (a+b)*c - d;
+        if (result > 0) {
+          return { text: `(${a} + ${b}) × ${c} - ${d} = ?`, answer: result };
+        } else {
+          return { text: `(${a} + ${b}) × ${c} = ?`, answer: (a+b)*c };
+        }
+      } else if (type === 1) { // a × (b + c) - d
+        const a = randInt(2,5), b = randInt(2,6), c = randInt(2,6), d = randInt(1,10);
+        const result = a*(b+c) - d;
+        if (result > 0) {
+          return { text: `${a} × (${b} + ${c}) - ${d} = ?`, answer: result };
+        } else {
+          return { text: `${a} × (${b} + ${c}) = ?`, answer: a*(b+c) };
+        }
+      } else if (type === 2) { // (a - b) × (c + d)
+        const a = randInt(5,12), b = randInt(1,a-1), c = randInt(2,5), d = randInt(2,5);
+        return { text: `(${a} - ${b}) × (${c} + ${d}) = ?`, answer: (a-b)*(c+d) };
+      } else { // (a × b) + (c × d) — brackets on each × group
+        const a = randInt(2,6), b = randInt(2,6), c = randInt(2,5), d = randInt(2,5);
+        return { text: `(${a} × ${b}) + (${c} × ${d}) = ?`, answer: a*b+c*d };
+      }
+    }
+  },
+  { // Level 8 - Age 14: More complex BODMAS
+    age: 14, name: 'Warp Speed', color: '#673AB7',
+    generate() {
+      const type = randInt(0,3);
+      if (type === 0) { // (a + b) × c + d
+        const a = randInt(2,8), b = randInt(2,8), c = randInt(2,5), d = randInt(1,15);
+        return { text: `(${a} + ${b}) × ${c} + ${d} = ?`, answer: (a+b)*c+d };
+      } else if (type === 1) { // a × (b - c) + d
+        const a = randInt(2,5), b = randInt(5,10), c = randInt(1,b-1), d = randInt(1,10);
+        return { text: `${a} × (${b} - ${c}) + ${d} = ?`, answer: a*(b-c)+d };
+      } else if (type === 2) { // (a × b) - (c × d) — brackets on each × group
+        const a = randInt(3,6), b = randInt(3,6), c = randInt(2,4), d = randInt(2,4);
+        const result = a*b - c*d;
+        if (result > 0) {
+          return { text: `(${a} × ${b}) - (${c} × ${d}) = ?`, answer: result };
+        } else {
+          return { text: `(${c} × ${d}) - (${a} × ${b}) = ?`, answer: c*d - a*b };
+        }
+      } else { // (a + b) ÷ c — mixing + and ÷ needs brackets
+        const c = randInt(2,8), ans = randInt(2,8), a = randInt(1,10);
+        const b = c * ans - a;
+        if (b > 0 && b <= 20) {
+          return { text: `(${a} + ${b}) ÷ ${c} = ?`, answer: ans };
+        } else {
+          // fallback
+          const d = randInt(2,8), ans2 = randInt(2,8);
+          return { text: `${d * ans2} ÷ ${d} = ?`, answer: ans2 };
+        }
+      }
+    }
+  },
+  { // Level 9 - Age 16: Algebra (find x)
+    age: 16, name: 'Hyperspace', color: '#3F51B5',
     generate() {
       const type = randInt(0,3);
       if (type === 0) { // x + a = b
-        const ans = randInt(2,15), a = randInt(1,10), b = ans+a;
+        const ans = randInt(2,20), a = randInt(1,15), b = ans+a;
         return { text: `x + ${a} = ${b}\nx = ?`, answer: ans };
-      } else if (type === 1) { // a + x = b
-        const ans = randInt(2,15), a = randInt(1,10), b = a+ans;
-        return { text: `${a} + x = ${b}\nx = ?`, answer: ans };
-      } else if (type === 2) { // x × a = b
-        const a = randInt(2,8), ans = randInt(2,10), b = a*ans;
-        return { text: `x × ${a} = ${b}\nx = ?`, answer: ans };
-      } else { // a × x = b
-        const a = randInt(2,8), ans = randInt(2,10), b = a*ans;
-        return { text: `${a} × x = ${b}\nx = ?`, answer: ans };
+      } else if (type === 1) { // a × x = b
+        const a = randInt(2,9), ans = randInt(2,12), b = a*ans;
+        return { text: `${a}x = ${b}\nx = ?`, answer: ans };
+      } else if (type === 2) { // ax + b = c
+        const a = randInt(2,5), ans = randInt(2,8), b = randInt(1,15);
+        const c = a*ans + b;
+        return { text: `${a}x + ${b} = ${c}\nx = ?`, answer: ans };
+      } else { // x² = a (perfect squares)
+        const ans = randInt(2,12), a = ans*ans;
+        return { text: `x² = ${a}\nx = ?`, answer: ans };
+      }
+    }
+  },
+  { // Level 10 - University: Harder algebra
+    age: 18, name: 'Light Speed', color: '#F44336',
+    generate() {
+      const type = randInt(0,3);
+      if (type === 0) { // ax² + b = c, x = ?
+        const a = randInt(1,3), ans = randInt(2,6), b = randInt(1,10);
+        const c = a*ans*ans + b;
+        return { text: `${a === 1 ? '' : a}x² + ${b} = ${c}\nx = ?`, answer: ans };
+      } else if (type === 1) { // a(x + b) = c, x = ?
+        const a = randInt(2,5), b = randInt(1,8), ans = randInt(1,8);
+        const c = a*(ans + b);
+        return { text: `${a}(x + ${b}) = ${c}\nx = ?`, answer: ans };
+      } else if (type === 2) { // ax + b = cx + d, x = ?
+        const a = randInt(3,8), c = randInt(1,a-1), ans = randInt(1,6);
+        const diff = a - c;
+        const b = randInt(1,10);
+        const d = diff * ans + b;
+        return { text: `${a}x + ${b} = ${c}x + ${d}\nx = ?`, answer: ans };
+      } else { // x² - a = b, x = ?
+        const ans = randInt(2,8), a = randInt(1,10);
+        const b = ans*ans - a;
+        if (b > 0) {
+          return { text: `x² - ${a} = ${b}\nx = ?`, answer: ans };
+        } else {
+          // fallback: ax + b = c
+          const af = randInt(2,6), ansf = randInt(2,8), bf = randInt(1,10);
+          const cf = af*ansf + bf;
+          return { text: `${af}x + ${bf} = ${cf}\nx = ?`, answer: ansf };
+        }
       }
     }
   }
@@ -247,9 +351,12 @@ function generateDistractors(answer, level) {
       wrongs.add(parseInt(digits[1]+digits[0]));
     }
   }
-  // Strategy 4: common BODMAS mistake
-  if (level === 8 && LEVELS[level].generate.length) {
-    // handled per-equation via wrongHint
+  // Strategy 4: for algebra levels, off by ±5
+  if (level >= 8) {
+    for (let d of [-5,5]) {
+      const w = answer + d;
+      if (w > 0 && w !== answer) wrongs.add(w);
+    }
   }
   // Filter out invalid and pick 2
   const valid = [...wrongs].filter(w => w > 0 && w !== answer);
@@ -262,6 +369,40 @@ function generateDistractors(answer, level) {
   return [valid[0], valid[1]];
 }
 
+// --- High Score System ---
+// Each level has a top-10 list: [{name: 'AAA', score: 500}, ...]
+let highScores = {};
+function loadHighScores() {
+  try {
+    const data = localStorage.getItem('planeMathsHighScoresV2');
+    if (data) {
+      highScores = JSON.parse(data);
+    }
+  } catch(e) {
+    highScores = {};
+  }
+}
+function saveHighScores() {
+  localStorage.setItem('planeMathsHighScoresV2', JSON.stringify(highScores));
+}
+function getHighScoreList(levelIdx) {
+  if (!highScores[levelIdx]) highScores[levelIdx] = [];
+  return highScores[levelIdx];
+}
+function addHighScore(levelIdx, name, score) {
+  const list = getHighScoreList(levelIdx);
+  list.push({ name: name, score: score });
+  list.sort((a, b) => b.score - a.score);
+  if (list.length > 10) list.length = 10;
+  saveHighScores();
+}
+function qualifiesForHighScore(levelIdx, score) {
+  const list = getHighScoreList(levelIdx);
+  if (list.length < 10) return true;
+  return score > list[list.length - 1].score;
+}
+loadHighScores();
+
 // --- Game State ---
 let state = STATES.MENU;
 let currentLevel = 0;
@@ -269,8 +410,6 @@ let equations = [];
 let currentEq = 0;
 let score = 0;
 let totalScore = 0;
-let unlockedLevel = parseInt(localStorage.getItem('planeMathsUnlocked') || '0');
-let highScores = JSON.parse(localStorage.getItem('planeMathsHighScores') || '{}');
 let soundOn = true;
 
 // Plane
@@ -324,16 +463,61 @@ let shakeX = 0, shakeY = 0, shakeTimer = 0;
 let inputLeft = false, inputRight = false;
 
 // Menu navigation
-let menuSelection = 0; // currently selected level index (set to highest unlocked on init)
-let menuHover = -1; // mouse hover level index (-1 = none)
+let menuSelection = 0;
+let menuHover = -1;
 
-// Initialize menu selection to highest unlocked level
-menuSelection = Math.min(parseInt(localStorage.getItem('planeMathsUnlocked') || '0'), LEVELS.length - 1);
+// Name entry state
+let nameEntryChars = ['A', 'A', 'A'];
+let nameEntryCursor = 0; // 0, 1, or 2
+let nameEntryConfirmed = false;
 
 // --- Input Handling ---
 document.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') inputLeft = true;
   if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') inputRight = true;
+  
+  // Name entry handling
+  if (state === STATES.NAME_ENTRY) {
+    e.preventDefault();
+    if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+      let code = nameEntryChars[nameEntryCursor].charCodeAt(0);
+      code = code === 90 ? 65 : code + 1; // Z -> A wrap
+      nameEntryChars[nameEntryCursor] = String.fromCharCode(code);
+      sfxClick();
+    }
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+      let code = nameEntryChars[nameEntryCursor].charCodeAt(0);
+      code = code === 65 ? 90 : code - 1; // A -> Z wrap
+      nameEntryChars[nameEntryCursor] = String.fromCharCode(code);
+      sfxClick();
+    }
+    if (e.key === 'ArrowLeft') {
+      nameEntryCursor = Math.max(0, nameEntryCursor - 1);
+      sfxClick();
+    }
+    if (e.key === 'ArrowRight') {
+      nameEntryCursor = Math.min(2, nameEntryCursor + 1);
+      sfxClick();
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      // Confirm name
+      const name = nameEntryChars.join('');
+      addHighScore(currentLevel, name, score);
+      sfxLevelUp();
+      state = STATES.HIGH_SCORE_TABLE;
+    }
+    return;
+  }
+  
+  // High score table handling
+  if (state === STATES.HIGH_SCORE_TABLE) {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+      sfxClick();
+      state = STATES.MENU;
+      menuSelection = currentLevel;
+    }
+    return;
+  }
   
   // Menu navigation with arrow keys
   if (state === STATES.MENU) {
@@ -344,7 +528,7 @@ document.addEventListener('keydown', e => {
     }
     if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
       e.preventDefault();
-      menuSelection = Math.min(unlockedLevel, menuSelection + 1);
+      menuSelection = Math.min(LEVELS.length - 1, menuSelection + 1);
       sfxClick();
     }
     if (e.key === 'Enter' || e.key === ' ') {
@@ -356,7 +540,7 @@ document.addEventListener('keydown', e => {
     if (e.key === 'Enter' || e.key === ' ') handleAction();
   }
   
-  if (e.key === 'Escape') { if (state !== STATES.MENU) { state = STATES.MENU; menuSelection = Math.min(menuSelection, unlockedLevel); } }
+  if (e.key === 'Escape') { if (state !== STATES.MENU) { state = STATES.MENU; menuSelection = currentLevel; } }
   if (e.key === 'r' || e.key === 'R') { if (state === STATES.GAME_OVER) { startLevel(currentLevel); } }
   if (e.key === 'm' || e.key === 'M') { soundOn = !soundOn; }
 });
@@ -374,7 +558,7 @@ touchRight.addEventListener('touchstart', e => { e.preventDefault(); inputRight 
 touchRight.addEventListener('touchend', e => { e.preventDefault(); inputRight = false; });
 
 function handleTouchAction(e) {
-  if (state === STATES.MENU || state === STATES.LEVEL_COMPLETE || state === STATES.GAME_OVER) {
+  if (state === STATES.MENU || state === STATES.HIGH_SCORE_TABLE || state === STATES.NAME_ENTRY || state === STATES.GAME_OVER) {
     const touch = e.touches[0];
     if (touch) {
       const rect = canvas.getBoundingClientRect();
@@ -402,7 +586,7 @@ canvas.addEventListener('mousemove', e => {
     const mx = e.offsetX / scale;
     const my = e.offsetY / scale;
     menuHover = -1;
-    for (let i = 0; i <= unlockedLevel && i < LEVELS.length; i++) {
+    for (let i = 0; i < LEVELS.length; i++) {
       const by = 130 + i * 46;
       if (mx > BASE_W/2-150 && mx < BASE_W/2+150 && my > by-16 && my < by+16) {
         menuHover = i;
@@ -411,7 +595,7 @@ canvas.addEventListener('mousemove', e => {
       }
     }
     canvas.style.cursor = menuHover >= 0 ? 'pointer' : 'default';
-  } else if (state === STATES.LEVEL_COMPLETE || state === STATES.GAME_OVER) {
+  } else if (state === STATES.HIGH_SCORE_TABLE || state === STATES.NAME_ENTRY || state === STATES.GAME_OVER) {
     canvas.style.cursor = 'pointer';
   } else {
     canvas.style.cursor = 'default';
@@ -425,8 +609,8 @@ function handleAction(e) {
     if (e && e.offsetX !== undefined) {
       const mx = e.offsetX / scale;
       const my = e.offsetY / scale;
-      // Level buttons - all unlocked levels are clickable
-      for (let i = 0; i <= unlockedLevel && i < LEVELS.length; i++) {
+      // All levels are clickable
+      for (let i = 0; i < LEVELS.length; i++) {
         const bx = BASE_W/2, by = 130 + i * 46;
         if (mx > bx-150 && mx < bx+150 && my > by-16 && my < by+16) {
           sfxClick();
@@ -439,20 +623,47 @@ function handleAction(e) {
       sfxClick();
       startLevel(menuSelection);
     }
-  } else if (state === STATES.LEVEL_COMPLETE) {
+  } else if (state === STATES.HIGH_SCORE_TABLE) {
     sfxClick();
+    state = STATES.MENU;
+    menuSelection = currentLevel;
+  } else if (state === STATES.NAME_ENTRY) {
+    sfxClick();
+    // Check if clicking on letter up/down arrows or confirm
     if (e && e.offsetX !== undefined) {
       const mx = e.offsetX / scale;
       const my = e.offsetY / scale;
-      // Next Level button
-      if (currentLevel < LEVELS.length - 1 && mx > BASE_W/2-80 && mx < BASE_W/2+80 && my > 385 && my < 421) {
-        menuSelection = currentLevel + 1;
-        startLevel(currentLevel + 1);
+      // Check confirm button area
+      if (mx > BASE_W/2-60 && mx < BASE_W/2+60 && my > 440 && my < 476) {
+        const name = nameEntryChars.join('');
+        addHighScore(currentLevel, name, score);
+        sfxLevelUp();
+        state = STATES.HIGH_SCORE_TABLE;
         return;
       }
+      // Check letter up/down arrows for each position
+      for (let i = 0; i < 3; i++) {
+        const charX = BASE_W/2 - 50 + i * 50;
+        // Up arrow
+        if (mx > charX-15 && mx < charX+15 && my > 340 && my < 370) {
+          let code = nameEntryChars[i].charCodeAt(0);
+          code = code === 90 ? 65 : code + 1;
+          nameEntryChars[i] = String.fromCharCode(code);
+          nameEntryCursor = i;
+          sfxClick();
+          return;
+        }
+        // Down arrow
+        if (mx > charX-15 && mx < charX+15 && my > 410 && my < 440) {
+          let code = nameEntryChars[i].charCodeAt(0);
+          code = code === 65 ? 90 : code - 1;
+          nameEntryChars[i] = String.fromCharCode(code);
+          nameEntryCursor = i;
+          sfxClick();
+          return;
+        }
+      }
     }
-    menuSelection = Math.min(currentLevel, unlockedLevel);
-    state = STATES.MENU;
   } else if (state === STATES.GAME_OVER) {
     sfxClick();
     if (e && e.offsetX !== undefined) {
@@ -461,6 +672,12 @@ function handleAction(e) {
       // Retry button
       if (mx > BASE_W/2-80 && mx < BASE_W/2+80 && my > 385 && my < 421) {
         startLevel(currentLevel);
+        return;
+      }
+      // Menu button
+      if (mx > BASE_W/2-80 && mx < BASE_W/2+80 && my > 430 && my < 466) {
+        menuSelection = currentLevel;
+        state = STATES.MENU;
         return;
       }
     }
@@ -516,17 +733,13 @@ function startAnswerPhase() {
   
   // Generate distractors
   let wrongs = generateDistractors(answer, currentLevel);
-  // Use wrongHint if available
-  if (eq.wrongHint && eq.wrongHint !== answer && eq.wrongHint > 0) {
-    wrongs[0] = eq.wrongHint;
-  }
   
   // Create 3 gates
   const answers = [answer, wrongs[0], wrongs[1]];
   // Shuffle
   for (let i = answers.length-1; i > 0; i--) {
     const j = randInt(0,i);
-    [answers[i], answers[j]] = [answers[j], answers[i]];
+    [answers[i],answers[j]] = [answers[j],answers[i]];
   }
   
   const gateWidth = 100;
@@ -925,9 +1138,8 @@ function drawMenu() {
   drawSky();
   drawBgClouds(1/60);
   
-  // Clamp menu selection to unlocked levels
-  menuSelection = Math.min(menuSelection, unlockedLevel);
-  menuSelection = Math.max(0, menuSelection);
+  // Clamp menu selection
+  menuSelection = Math.max(0, Math.min(menuSelection, LEVELS.length - 1));
   
   ctx.save();
   ctx.scale(scale, scale);
@@ -947,27 +1159,23 @@ function drawMenu() {
   const menuPlaneX = BASE_W/2 + Math.sin(Date.now()/800) * 60;
   drawPixelPlane(menuPlaneX, 90, Math.sin(Date.now()/800) * 0.3);
   
-  // Level buttons
+  // Level buttons - all accessible
   ctx.font = 'bold 12px "Courier New", monospace';
   for (let i = 0; i < LEVELS.length; i++) {
     const bx = BASE_W/2, by = 130 + i * 46;
-    const unlocked = i <= unlockedLevel;
-    const selected = (i === menuSelection) && unlocked;
-    const hovered = (i === menuHover) && unlocked;
+    const selected = (i === menuSelection);
+    const hovered = (i === menuHover);
     
     // Button bg
     if (selected) {
-      // Selected highlight - brighter with border and pulse
-      ctx.fillStyle = unlocked ? LEVELS[i].color : '#9E9E9E';
+      ctx.fillStyle = LEVELS[i].color;
       ctx.globalAlpha = 1;
       roundRect(bx-150, by-16, 300, 32, 6);
       ctx.fill();
-      // Selection border glow with pulse
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 2 + Math.sin(Date.now() / 200) * 0.5;
       roundRect(bx-150, by-16, 300, 32, 6);
       ctx.stroke();
-      // Arrow indicator
       ctx.fillStyle = '#FFFFFF';
       ctx.font = 'bold 14px "Courier New", monospace';
       ctx.textAlign = 'left';
@@ -975,34 +1183,31 @@ function drawMenu() {
       ctx.font = 'bold 12px "Courier New", monospace';
       ctx.textAlign = 'center';
     } else if (hovered) {
-      // Hover state - slightly brighter
-      ctx.fillStyle = unlocked ? LEVELS[i].color : '#9E9E9E';
+      ctx.fillStyle = LEVELS[i].color;
       ctx.globalAlpha = 0.9;
       roundRect(bx-150, by-16, 300, 32, 6);
       ctx.fill();
       ctx.globalAlpha = 1;
     } else {
-      ctx.fillStyle = unlocked ? LEVELS[i].color : '#9E9E9E';
-      ctx.globalAlpha = unlocked ? 0.75 : 0.4;
+      ctx.fillStyle = LEVELS[i].color;
+      ctx.globalAlpha = 0.75;
       roundRect(bx-150, by-16, 300, 32, 6);
       ctx.fill();
       ctx.globalAlpha = 1;
     }
     
-    // Button text
+    // Button text - show age label
     ctx.fillStyle = '#FFFFFF';
     ctx.textAlign = 'center';
-    if (unlocked) {
-      ctx.fillText(`LVL ${i+1}: ${LEVELS[i].name} (Age ${LEVELS[i].age})`, bx, by+4);
-    } else {
-      ctx.fillText(`🔒 LVL ${i+1}: ${LEVELS[i].name}`, bx, by+4);
-    }
+    const ageLabel = LEVELS[i].age < 18 ? `Age ${LEVELS[i].age}` : 'Uni';
+    ctx.fillText(`LVL ${i+1}: ${LEVELS[i].name} (${ageLabel})`, bx, by+4);
     
-    // High score
-    if (highScores[i]) {
+    // High score indicator
+    const hsList = getHighScoreList(i);
+    if (hsList.length > 0) {
       ctx.fillStyle = '#FFD54F';
       ctx.font = '9px "Courier New", monospace';
-      ctx.fillText(`★${highScores[i]}`, bx+130, by+4);
+      ctx.fillText(`★${hsList[0].score}`, bx+130, by+4);
       ctx.font = 'bold 12px "Courier New", monospace';
     }
   }
@@ -1017,8 +1222,8 @@ function drawMenu() {
   ctx.restore();
 }
 
-// --- Level Complete Screen ---
-function drawLevelComplete() {
+// --- High Score Table Screen ---
+function drawHighScoreTable() {
   drawSky();
   drawBgClouds(1/60);
   
@@ -1031,51 +1236,172 @@ function drawLevelComplete() {
   
   // Card
   ctx.fillStyle = '#FFFFFF';
-  roundRect(40, 180, BASE_W-80, 310, 16);
+  roundRect(30, 100, BASE_W-60, 500, 16);
   ctx.fill();
   ctx.strokeStyle = LEVELS[currentLevel].color;
   ctx.lineWidth = 3;
-  roundRect(40, 180, BASE_W-80, 310, 16);
+  roundRect(30, 100, BASE_W-60, 500, 16);
   ctx.stroke();
   
   // Title
-  ctx.fillStyle = '#4CAF50';
-  ctx.font = 'bold 28px "Courier New", monospace';
+  ctx.fillStyle = LEVELS[currentLevel].color;
+  ctx.font = 'bold 22px "Courier New", monospace';
   ctx.textAlign = 'center';
-  if (currentLevel >= LEVELS.length - 1) {
-    ctx.fillText('🏆 ALL CLEAR! 🏆', BASE_W/2, 230);
-  } else {
-    ctx.fillText('LEVEL CLEAR! ★', BASE_W/2, 230);
-  }
+  ctx.fillText(`🏆 HIGH SCORES 🏆`, BASE_W/2, 140);
   
-  // Stats
+  // Level info
   ctx.fillStyle = COLORS.text;
-  ctx.font = '16px "Courier New", monospace';
-  ctx.fillText(`Level ${currentLevel+1}: ${LEVELS[currentLevel].name}`, BASE_W/2, 280);
-  ctx.fillText(`Score: ${score}`, BASE_W/2, 310);
+  ctx.font = '14px "Courier New", monospace';
+  const ageLabel = LEVELS[currentLevel].age < 18 ? `Age ${LEVELS[currentLevel].age}` : 'University';
+  ctx.fillText(`Level ${currentLevel+1}: ${LEVELS[currentLevel].name} (${ageLabel})`, BASE_W/2, 168);
   
-  // Stars
-  const stars = score >= 500 ? 3 : score >= 300 ? 2 : 1;
-  ctx.font = '32px serif';
-  ctx.fillText('★'.repeat(stars) + '☆'.repeat(3-stars), BASE_W/2, 360);
+  // Your score
+  ctx.fillStyle = '#4CAF50';
+  ctx.font = 'bold 16px "Courier New", monospace';
+  ctx.fillText(`Your Score: ${score}`, BASE_W/2, 195);
   
-  // Next Level button (if not last level)
-  if (currentLevel < LEVELS.length - 1) {
-    ctx.fillStyle = '#4CAF50';
-    roundRect(BASE_W/2-80, 385, 160, 36, 8);
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 14px "Courier New", monospace';
-    ctx.fillText('NEXT LEVEL →', BASE_W/2, 407);
+  // Table header
+  ctx.fillStyle = '#757575';
+  ctx.font = 'bold 11px "Courier New", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('RANK', 55, 225);
+  ctx.fillText('NAME', 110, 225);
+  ctx.textAlign = 'right';
+  ctx.fillText('SCORE', BASE_W-55, 225);
+  
+  // Divider
+  ctx.strokeStyle = '#E0E0E0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(50, 232);
+  ctx.lineTo(BASE_W-50, 232);
+  ctx.stroke();
+  
+  // Table entries
+  const hsList = getHighScoreList(currentLevel);
+  for (let i = 0; i < 10; i++) {
+    const y = 255 + i * 28;
+    
+    if (i < hsList.length) {
+      const entry = hsList[i];
+      // Highlight if this is the player's latest entry
+      const isLatest = (entry.name === nameEntryChars.join('') && entry.score === score);
+      
+      if (isLatest) {
+        ctx.fillStyle = '#E8F5E9';
+        roundRect(45, y-12, BASE_W-90, 24, 4);
+        ctx.fill();
+      }
+      
+      ctx.fillStyle = isLatest ? '#2E7D32' : COLORS.text;
+      ctx.font = 'bold 13px "Courier New", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${i+1}.`, 55, y);
+      ctx.fillText(entry.name, 110, y);
+      ctx.textAlign = 'right';
+      ctx.fillText(String(entry.score), BASE_W-55, y);
+    } else {
+      // Empty slot
+      ctx.fillStyle = '#BDBDBD';
+      ctx.font = '13px "Courier New", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`${i+1}.`, 55, y);
+      ctx.fillText('---', 110, y);
+      ctx.textAlign = 'right';
+      ctx.fillText('---', BASE_W-55, y);
+    }
   }
   
-  // Menu button
+  // Continue prompt
   ctx.fillStyle = '#757575';
-  roundRect(BASE_W/2-80, 430, 160, 36, 8);
+  ctx.font = 'bold 12px "Courier New", monospace';
+  ctx.textAlign = 'center';
+  const blink = Math.sin(Date.now() / 300) > 0;
+  if (blink) {
+    ctx.fillText('Press ENTER or click to continue', BASE_W/2, 570);
+  }
+  
+  ctx.restore();
+}
+
+// --- Name Entry Screen ---
+function drawNameEntry() {
+  drawSky();
+  drawBgClouds(1/60);
+  
+  ctx.save();
+  ctx.scale(scale, scale);
+  
+  // Overlay
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(0, 0, BASE_W, BASE_H);
+  
+  // Card
+  ctx.fillStyle = '#FFFFFF';
+  roundRect(40, 200, BASE_W-80, 300, 16);
+  ctx.fill();
+  ctx.strokeStyle = '#FFD54F';
+  ctx.lineWidth = 3;
+  roundRect(40, 200, BASE_W-80, 300, 16);
+  ctx.stroke();
+  
+  // Title
+  ctx.fillStyle = '#FFD54F';
+  ctx.font = 'bold 24px "Courier New", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('NEW HIGH SCORE!', BASE_W/2, 245);
+  
+  // Score
+  ctx.fillStyle = COLORS.text;
+  ctx.font = 'bold 18px "Courier New", monospace';
+  ctx.fillText(`Score: ${score}`, BASE_W/2, 280);
+  
+  // Instructions
+  ctx.fillStyle = '#757575';
+  ctx.font = '11px "Courier New", monospace';
+  ctx.fillText('Enter your name:', BASE_W/2, 315);
+  ctx.fillText('↑↓ change letter | ←→ move', BASE_W/2, 330);
+  
+  // Name entry display
+  for (let i = 0; i < 3; i++) {
+    const charX = BASE_W/2 - 50 + i * 50;
+    const charY = 380;
+    const isSelected = (i === nameEntryCursor);
+    
+    // Character box
+    ctx.fillStyle = isSelected ? '#E3F2FD' : '#F5F5F5';
+    ctx.strokeStyle = isSelected ? '#1565C0' : '#BDBDBD';
+    ctx.lineWidth = isSelected ? 3 : 1;
+    roundRect(charX-18, charY-18, 36, 36, 6);
+    ctx.fill();
+    roundRect(charX-18, charY-18, 36, 36, 6);
+    ctx.stroke();
+    
+    // Character
+    ctx.fillStyle = isSelected ? '#1565C0' : COLORS.text;
+    ctx.font = 'bold 24px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(nameEntryChars[i], charX, charY);
+    ctx.textBaseline = 'alphabetic';
+    
+    // Up arrow
+    ctx.fillStyle = isSelected ? '#1565C0' : '#BDBDBD';
+    ctx.font = 'bold 16px "Courier New", monospace';
+    ctx.fillText('▲', charX, charY - 28);
+    
+    // Down arrow
+    ctx.fillText('▼', charX, charY + 32);
+  }
+  
+  // Confirm button
+  ctx.fillStyle = '#4CAF50';
+  roundRect(BASE_W/2-60, 440, 120, 36, 8);
   ctx.fill();
   ctx.fillStyle = '#FFFFFF';
   ctx.font = 'bold 14px "Courier New", monospace';
-  ctx.fillText('MENU', BASE_W/2, 452);
+  ctx.textAlign = 'center';
+  ctx.fillText('CONFIRM', BASE_W/2, 462);
   
   ctx.restore();
 }
@@ -1106,6 +1432,7 @@ function drawGameOver() {
   
   ctx.fillStyle = COLORS.text;
   ctx.font = '16px "Courier New", monospace';
+  const ageLabel = LEVELS[currentLevel].age < 18 ? `Age ${LEVELS[currentLevel].age}` : 'Uni';
   ctx.fillText(`Level ${currentLevel+1}: ${LEVELS[currentLevel].name}`, BASE_W/2, 300);
   ctx.fillText(`Equation ${currentEq+1} of 8`, BASE_W/2, 330);
   ctx.fillText(`Score: ${score}`, BASE_W/2, 360);
@@ -1227,27 +1554,31 @@ function update(dt) {
           if (currentEq >= 8) {
             // Level complete!
             totalScore += score;
-            if (!highScores[currentLevel] || score > highScores[currentLevel]) {
-              highScores[currentLevel] = score;
-              localStorage.setItem('planeMathsHighScores', JSON.stringify(highScores));
-            }
-            if (currentLevel + 1 > unlockedLevel && currentLevel + 1 < LEVELS.length) {
-              unlockedLevel = currentLevel + 1;
-              localStorage.setItem('planeMathsUnlocked', String(unlockedLevel));
-            }
             sfxLevelUp();
-            state = STATES.LEVEL_COMPLETE;
+            
+            // Check if qualifies for high score table
+            if (qualifiesForHighScore(currentLevel, score)) {
+              // Go to name entry
+              nameEntryChars = ['A', 'A', 'A'];
+              nameEntryCursor = 0;
+              nameEntryConfirmed = false;
+              state = STATES.NAME_ENTRY;
+            } else {
+              // Go directly to high score table
+              state = STATES.HIGH_SCORE_TABLE;
+            }
           } else {
             startEquationApproach();
           }
         } else {
-          // Wrong - restart level
+          // Wrong - game over
           state = STATES.GAME_OVER;
         }
       }
       break;
       
-    case STATES.LEVEL_COMPLETE:
+    case STATES.HIGH_SCORE_TABLE:
+    case STATES.NAME_ENTRY:
     case STATES.GAME_OVER:
       break;
   }
@@ -1317,7 +1648,8 @@ function draw(dt) {
       ctx.fillText(`Level ${currentLevel+1}: ${LEVELS[currentLevel].name}`, BASE_W/2, BASE_H/2 - 60);
       ctx.font = '14px "Courier New", monospace';
       ctx.fillStyle = '#E0E0E0';
-      ctx.fillText(`Age ${LEVELS[currentLevel].age}`, BASE_W/2, BASE_H/2 + 60);
+      const ageLabel = LEVELS[currentLevel].age < 18 ? `Age ${LEVELS[currentLevel].age}` : 'University';
+      ctx.fillText(ageLabel, BASE_W/2, BASE_H/2 + 60);
       
       ctx.restore();
       break;
@@ -1360,7 +1692,7 @@ function draw(dt) {
         ctx.restore();
       }
       
-      // Draw plane
+      // Draw gates
       gates.forEach(gate => {
         let highlight = null;
         if (gateReached) {
@@ -1376,7 +1708,6 @@ function draw(dt) {
     case STATES.RESULT_SHOW:
       // Draw gates (with highlight)
       gates.forEach(gate => {
-        const highlight = gate.isCorrect ? 'correct' : (gateReached && !gate.isCorrect) ? null : null;
         drawGate(gate.x, gateY, gate.answer, gate.isCorrect ? 'correct' : null);
       });
       
@@ -1405,8 +1736,12 @@ function draw(dt) {
       ctx.restore();
       break;
       
-    case STATES.LEVEL_COMPLETE:
-      drawLevelComplete();
+    case STATES.HIGH_SCORE_TABLE:
+      drawHighScoreTable();
+      break;
+      
+    case STATES.NAME_ENTRY:
+      drawNameEntry();
       break;
       
     case STATES.GAME_OVER:
@@ -1417,8 +1752,8 @@ function draw(dt) {
   // Draw particles on top
   drawParticles(dt);
   
-  // Draw HUD (except menu)
-  if (state !== STATES.MENU && state !== STATES.LEVEL_COMPLETE && state !== STATES.GAME_OVER) {
+  // Draw HUD (except menu and overlay screens)
+  if (state !== STATES.MENU && state !== STATES.HIGH_SCORE_TABLE && state !== STATES.NAME_ENTRY && state !== STATES.GAME_OVER) {
     drawHUD();
   }
   
